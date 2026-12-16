@@ -1,0 +1,16 @@
+build/
+DerivedData/
+dist/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+work/
+__pycache__/
+*.pyc
+
+# Original Roblox IPA and local analysis scratch files (not part of Blox).
+*.ipa
+strings.txt
+symbols.txt
+fontnames.txt
+tools_*.py

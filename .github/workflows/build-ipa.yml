@@ -1,0 +1,122 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  ipa:
+    name: Unsigned iOS IPA
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Show Xcode
+        run: |
+          set -euo pipefail
+          # Prefer the newest Xcode preinstalled on the runner.
+          LATEST="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort | tail -n 1 || true)"
+          if [ -n "$LATEST" ]; then
+            echo "Selecting $LATEST"
+            sudo xcode-select -s "$LATEST"
+          fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Validate project files
+        run: |
+          set -euo pipefail
+          python3 scripts/validate-project.py
+          python3 scripts/audit-symbols.py
+          python3 scripts/audit-store-api.py
+          python3 scripts/audit-duplicate-types.py
+
+      - name: Build unsigned app
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project Blox.xcodeproj \
+            -scheme Blox \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Pack unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="build/DerivedData/Build/Products/Release-iphoneos/Blox.app"
+          test -d "$APP"
+          test -x "$APP/Blox"
+          # The bundled fonts and asset catalog must be inside the app.
+          test -f "$APP/BuilderSans-Regular.otf"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+
+          # Drop any ad-hoc signatures so Sideloadly / AltStore / TrollStore can
+          # re-sign the whole bundle with one identity.
+          find "$APP" -depth \( -name '*.framework' -o -name '*.dylib' -o -name '*.appex' -o -name 'Blox' \) -print0 \
+            | while IFS= read -r -d '' item; do
+                codesign --remove-signature "$item" 2>/dev/null || true
+              done
+          rm -rf "$APP/_CodeSignature"
+
+          rm -rf "$RUNNER_TEMP/Payload" dist
+          mkdir -p "$RUNNER_TEMP/Payload" dist
+          cp -R "$APP" "$RUNNER_TEMP/Payload/Blox.app"
+          # ditto keeps the bundle layout an iOS installer expects.
+          ditto -c -k --keepParent "$RUNNER_TEMP/Payload" dist/Blox-unsigned.ipa
+          shasum -a 256 dist/Blox-unsigned.ipa | tee dist/Blox-unsigned.ipa.sha256
+          ls -lh dist
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Blox-unsigned-ipa
+          path: |
+            dist/Blox-unsigned.ipa
+            dist/Blox-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          NOTES="Unsigned IPA built from ${GITHUB_SHA} on $(date -u +%Y-%m-%d). Download Blox-unsigned.ipa and sign it with Sideloadly, AltStore, or TrollStore before installing."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/Blox-unsigned.ipa dist/Blox-unsigned.ipa.sha256 --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/Blox-unsigned.ipa dist/Blox-unsigned.ipa.sha256 \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "Blox unsigned IPA (build ${GITHUB_RUN_NUMBER})" \
+              --notes "$NOTES"
+          fi
+          {
+            echo "### Blox unsigned IPA"
+            echo
+            echo "- Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+            echo "- Direct download: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/Blox-unsigned.ipa"
+            echo "- SHA-256: \`$(cut -d' ' -f1 dist/Blox-unsigned.ipa.sha256)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
