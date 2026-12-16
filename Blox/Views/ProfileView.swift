@@ -11,7 +11,7 @@ enum ProfileTab: String, CaseIterable, Hashable {
     var title: String {
         switch self {
         case .about: return "About"
-        case .outfits: return "Outfits"
+        case .outfits: return "Avatar"
         case .friends: return "Friends"
         case .groups: return "Groups"
         case .games: return "Experiences"
@@ -21,7 +21,7 @@ enum ProfileTab: String, CaseIterable, Hashable {
     var icon: BuilderIcon {
         switch self {
         case .about: return .info
-        case .outfits: return .hanger
+        case .outfits: return .person
         case .friends: return .friends
         case .groups: return .groups
         case .games: return .games
@@ -31,6 +31,7 @@ enum ProfileTab: String, CaseIterable, Hashable {
 
 struct ProfileView: View {
     let subject: ProfileSubject
+    var showsBack: Bool = true
 
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var router: Router
@@ -135,8 +136,8 @@ struct ProfileView: View {
     private var topBar: some View {
         ScreenHeader(
             title: "Profile",
-            subtitle: isMe ? "Your local roleplay identity" : "Public Roblox profile",
-            showBack: true
+            subtitle: isMe ? "Profile and avatar" : "Public Roblox profile",
+            showBack: showsBack
         ) {
             HStack(spacing: 8) {
                 if isMe {
@@ -197,7 +198,7 @@ struct ProfileView: View {
     private var myProfile: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
             profileHero(
-                avatarURL: store.me.avatarImageURL,
+                avatarURL: store.me.headshotURL,
                 customImageData: store.me.customAvatarData,
                 configuration: store.me.appearance,
                 displayName: store.me.displayName,
@@ -435,47 +436,23 @@ struct ProfileView: View {
 
     private var currentLookCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(RobloxColor.field)
-                    if let data = store.me.customAvatarData, let image = UIImage(data: data) {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFill()
-                    } else if let url = store.me.avatarImageURL {
-                        RemoteImage(url: url, contentMode: .fit, placeholderIcon: .person)
-                    } else if let avatar = store.me.appearance {
-                        Avatar3DView(
-                            configuration: avatar,
-                            interaction: .none,
-                            autoRotate: false,
-                            showsFloor: true
-                        )
-                        .padding(2)
-                    } else {
-                        BlockyAvatar(configuration: .standard, showsPlatform: false)
-                            .padding(6)
-                    }
-                }
-                .frame(width: 112, height: 136)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            RobloxAvatarPortrait(
+                imageURL: store.me.avatarImageURL,
+                configuration: store.me.appearance ?? .standard
+            )
 
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("Currently wearing")
-                        .font(RobloxFont.extraBold(18))
-                        .foregroundStyle(RobloxColor.text)
-                    Text(store.me.lookSourceUsername.map { "Recreated from @\($0)" } ?? "Your local look")
-                        .font(RobloxFont.regular(11.5))
-                        .foregroundStyle(RobloxColor.secondaryText)
-                    LocalPill()
-                    if let avatar = store.me.appearance {
-                        Text("\(avatar.assets.count) item\(avatar.assets.count == 1 ? "" : "s") · \(avatar.playerAvatarType)")
-                            .font(RobloxFont.regular(10.5))
-                            .foregroundStyle(RobloxColor.tertiaryText)
-                    }
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Currently wearing")
+                    .font(RobloxFont.extraBold(18))
+                    .foregroundStyle(RobloxColor.text)
+                Text(store.me.lookSourceUsername.map { "Recreated from @\($0)" } ?? "Your avatar")
+                    .font(RobloxFont.regular(11.5))
+                    .foregroundStyle(RobloxColor.secondaryText)
+                if let avatar = store.me.appearance {
+                    Text("\(avatar.assets.count) item\(avatar.assets.count == 1 ? "" : "s") · \(avatar.playerAvatarType)")
+                        .font(RobloxFont.regular(10.5))
+                        .foregroundStyle(RobloxColor.tertiaryText)
                 }
-                Spacer(minLength: 0)
             }
 
             HStack(spacing: 8) {
@@ -494,7 +471,6 @@ struct ProfileView: View {
                 .buttonStyle(SecondaryPillButtonStyle())
             }
         }
-        .robloxCard()
         .padding(.horizontal, Spacing.md)
     }
 
@@ -662,7 +638,7 @@ struct ProfileView: View {
         if let profile {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 profileHero(
-                    avatarURL: profile.fullBodyURL,
+                    avatarURL: profile.headshotURL,
                     customImageData: nil,
                     configuration: profile.avatar,
                     displayName: profile.displayName,
@@ -885,39 +861,21 @@ struct ProfileView: View {
 
     private func currentLookForProfile(_ profile: RobloxProfile) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(RobloxColor.field)
-                    if let url = profile.fullBodyURL {
-                        RemoteImage(url: url, contentMode: .fit, placeholderIcon: .person)
-                    } else if let avatar = profile.avatar {
-                        Avatar3DView(
-                            configuration: avatar,
-                            interaction: .none,
-                            autoRotate: false,
-                            showsFloor: true
-                        )
-                        .padding(2)
-                    } else {
-                        RobloxIcon(icon: .person, size: 30, color: RobloxColor.tertiaryText)
-                    }
-                }
-                .frame(width: 112, height: 136)
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            RobloxAvatarPortrait(
+                imageURL: profile.fullBodyURL,
+                configuration: profile.avatar ?? .standard
+            )
 
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("Current avatar")
-                        .font(RobloxFont.extraBold(18))
-                        .foregroundStyle(RobloxColor.text)
-                    Text("\(profile.currentAssets.count) public item\(profile.currentAssets.count == 1 ? "" : "s")")
-                        .font(RobloxFont.regular(11.5))
-                        .foregroundStyle(RobloxColor.secondaryText)
-                    Text(profile.avatar?.playerAvatarType ?? "Avatar unavailable")
-                        .font(RobloxFont.regular(10.5))
-                        .foregroundStyle(RobloxColor.tertiaryText)
-                }
-                Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Current avatar")
+                    .font(RobloxFont.extraBold(18))
+                    .foregroundStyle(RobloxColor.text)
+                Text("\(profile.currentAssets.count) public item\(profile.currentAssets.count == 1 ? "" : "s")")
+                    .font(RobloxFont.regular(11.5))
+                    .foregroundStyle(RobloxColor.secondaryText)
+                Text(profile.avatar?.playerAvatarType ?? "R15")
+                    .font(RobloxFont.regular(10.5))
+                    .foregroundStyle(RobloxColor.tertiaryText)
             }
 
             HStack(spacing: 8) {
@@ -935,7 +893,6 @@ struct ProfileView: View {
                 .buttonStyle(SecondaryPillButtonStyle())
             }
         }
-        .robloxCard()
         .padding(.horizontal, Spacing.md)
     }
 
@@ -1145,28 +1102,29 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(Color.white.opacity(0.08))
+                    Circle()
+                        .fill(Color.white.opacity(0.12))
                     if let customImageData, let image = UIImage(data: customImageData) {
                         Image(uiImage: image)
                             .resizable()
                             .scaledToFill()
                     } else if let avatarURL {
-                        RemoteImage(url: avatarURL, contentMode: .fit, placeholderIcon: .person)
+                        RemoteImage(url: avatarURL, contentMode: .fill, placeholderIcon: .person, showsPlaceholderBackground: false)
                     } else if let configuration {
                         Avatar3DView(
                             configuration: configuration,
                             interaction: .none,
                             autoRotate: false,
-                            showsFloor: true
+                            showsFloor: false
                         )
-                        .padding(2)
+                        .padding(4)
                     } else {
-                        RobloxIcon(icon: .person, size: 34, color: .white.opacity(0.6))
+                        RobloxIcon(icon: .person, size: 28, color: .white.opacity(0.7))
                     }
                 }
-                .frame(width: 106, height: 126)
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .frame(width: 92, height: 92)
+                .clipShape(Circle())
+                .overlay(Circle().strokeBorder(Color.white.opacity(0.35), lineWidth: 2))
 
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 5) {

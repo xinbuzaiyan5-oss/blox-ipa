@@ -124,7 +124,8 @@ struct Avatar3DView: UIViewRepresentable {
             }
             updateGestureState()
             if let view {
-                view.isPlaying = autoRotate || interaction != .none
+                view.preferredFramesPerSecond = (autoRotate || interaction != .none) ? 60 : 20
+                view.isPlaying = true
             }
         }
 
@@ -152,7 +153,9 @@ struct Avatar3DView: UIViewRepresentable {
             assembly.scene.rootNode.addChildNode(spinNode)
             spinNode.addChildNode(assembly.rig)
             view.pointOfView = assembly.camera
-            view.isPlaying = autoRotate || interaction != .none
+            // Keep drawing even when the avatar is still, or SceneKit leaves a blank view.
+            view.preferredFramesPerSecond = (autoRotate || interaction != .none) ? 60 : 20
+            view.isPlaying = true
 
             self.assembly = assembly
             self.configuration = configuration
@@ -295,6 +298,102 @@ struct Avatar3DView: UIViewRepresentable {
         ) -> Bool {
             false
         }
+    }
+}
+
+// MARK: - Official render
+
+/// Roblox's own full-body render. This is the picture the mobile app uses for
+/// a player's current avatar. The local 3D body is only a stand-in when that
+/// render has not come back yet.
+struct RobloxAvatarPortrait: View {
+    var imageURL: URL?
+    var configuration: AvatarConfiguration
+    var height: CGFloat = 340
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [Color(hex: 0xF5F7FA), Color(hex: 0xE6EAF0)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            if let imageURL {
+                RemoteImage(
+                    url: imageURL,
+                    contentMode: .fit,
+                    placeholderIcon: .person,
+                    showsPlaceholderBackground: false
+                )
+                .padding(.horizontal, 36)
+                .padding(.vertical, 10)
+                .accessibilityLabel("Avatar")
+            } else {
+                Avatar3DView(
+                    configuration: configuration,
+                    interaction: .horizontal,
+                    autoRotate: false,
+                    showsFloor: false
+                )
+                .padding(.horizontal, 12)
+                .accessibilityLabel("Avatar preview")
+            }
+        }
+        .frame(height: height)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+}
+
+// MARK: - Stage
+
+/// The avatar the way the mobile app shows it: a character standing in frame
+/// that you turn with a sideways drag. Flat renders are only a last resort
+/// when there is no body data to build from.
+struct AvatarStage: View {
+    var configuration: AvatarConfiguration
+    var height: CGFloat = 340
+    var interaction: AvatarInteraction = .horizontal
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [
+                    RobloxColor.forHex(configuration.bodyColors.torso).opacity(0.55),
+                    RobloxColor.black
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            Circle()
+                .fill(.white.opacity(0.06))
+                .frame(width: 250, height: 250)
+                .offset(x: 100, y: -80)
+
+            Avatar3DView(
+                configuration: configuration,
+                interaction: interaction,
+                autoRotate: false,
+                showsFloor: true
+            )
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .accessibilityElement()
+            .accessibilityLabel("Avatar")
+            .accessibilityValue(interaction == .none ? "3D avatar" : "Drag sideways to turn, pinch to zoom")
+
+            if interaction != .none {
+                VStack {
+                    Spacer()
+                    Text("Drag to turn")
+                        .font(RobloxFont.medium(9.5))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .padding(.bottom, 11)
+                }
+                .allowsHitTesting(false)
+            }
+        }
+        .frame(height: height)
+        .clipShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
     }
 }
 
@@ -685,7 +784,7 @@ enum AvatarRig {
             shadowMaterial.blendMode = .alpha
             plane.materials = [shadowMaterial]
             let node = SCNNode(geometry: plane)
-            node.eulerAngles.x = -CGFloat.pi / 2
+            node.eulerAngles.x = -Float.pi / 2
             node.position = vector(0, 0.004, 0)
             scene.rootNode.addChildNode(node)
         }

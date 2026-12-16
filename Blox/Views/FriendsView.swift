@@ -112,7 +112,7 @@ struct FriendsView: View {
         }
         .screenBackground()
         .confirmationDialog(
-            "Remove @\(removing?.profile.username ?? "friend")?",
+            "Remove @\(removingUsername)?",
             isPresented: Binding(
                 get: { removing != nil },
                 set: { newValue in if !newValue { removing = nil } }
@@ -129,6 +129,13 @@ struct FriendsView: View {
         } message: {
             Text("The imported public profile stays saved. You can add this friend again at any time.")
         }
+    }
+
+    private var removingUsername: String {
+        guard let removing else { return "friend" }
+        return store.friendProfiles
+            .first(where: { $0.friend.profileID == removing.profileID })?
+            .profile.username ?? "friend"
     }
 
     private func friendRow(_ entry: FriendEntry) -> some View {

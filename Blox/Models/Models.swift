@@ -660,6 +660,7 @@ enum Route: Hashable {
     case outfit(RobloxOutfit)
     case chat(UUID)
     case importProfile
+    case marketplace
 }
 
 struct HomeSection: Identifiable, Hashable {

@@ -284,12 +284,15 @@ struct ImportView: View {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .fill(RobloxColor.field)
                     if let url = profile.fullBodyURL {
-                        RemoteImage(url: url, contentMode: .fit, placeholderIcon: .person)
-                    } else if let avatar = profile.avatar {
-                        BlockyAvatar(configuration: avatar, showsPlatform: false)
-                            .padding(6)
+                        RemoteImage(url: url, contentMode: .fit, placeholderIcon: .person, showsPlaceholderBackground: false)
                     } else {
-                        BlockyAvatar(configuration: .standard, showsPlatform: false)
+                        Avatar3DView(
+                            configuration: profile.avatar ?? .standard,
+                            interaction: .none,
+                            autoRotate: false,
+                            showsFloor: false
+                        )
+                        .padding(4)
                     }
                 }
                 .frame(width: 98, height: 122)

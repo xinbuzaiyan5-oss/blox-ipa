@@ -25,7 +25,7 @@ enum RobloxAPIError: LocalizedError, Equatable {
         case .avatarUnavailable:
             return "Roblox didn't return an avatar for this profile. The profile can still be shown without it."
         case .friendsUnavailable:
-            return "Roblox didn't return this profile's public friend list. The list may be private, or Roblox may require a signed-in request. You can add friends by username, or set a proxy in Settings."
+            return "Roblox doesn't publish this player's friend list without a signed-in session. Their profile, avatar, and outfits are still available. Add friends by username, or set a proxy in Settings."
         case .rateLimited(let seconds):
             if let seconds {
                 return "Roblox is receiving too many requests. Try again in \(max(1, seconds)) seconds."
@@ -449,13 +449,24 @@ actor RobloxAPI {
         }
 
         let assets = (dto.assets ?? []).map(Self.avatarAsset)
-        let emotes = (dto.emotes ?? []).map(Self.avatarAsset)
+        let emotes = (dto.emotes ?? []).map(Self.emoteAsset)
         return AvatarConfiguration(
             playerAvatarType: dto.playerAvatarType ?? "R15",
             scales: dto.scales?.model ?? .standard,
             bodyColors: colors,
             assets: assets,
             emotes: emotes
+        )
+    }
+
+    private static func emoteAsset(_ dto: AvatarEmoteDTO) -> AvatarAsset {
+        AvatarAsset(
+            id: dto.id,
+            name: dto.name,
+            assetTypeID: 61,
+            assetTypeName: "Emote",
+            currentVersionID: nil,
+            thumbnailURL: nil
         )
     }
 

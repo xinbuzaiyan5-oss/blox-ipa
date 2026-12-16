@@ -224,6 +224,46 @@ struct TagChip: View {
     }
 }
 
+/// Text tabs with an underline, matching the Roblox home ("For you" / "Charts").
+/// Changing the selection does not animate the page underneath.
+struct UnderlineTabs<Item: Hashable>: View {
+    let items: [Item]
+    @Binding var selection: Item
+    var title: (Item) -> String
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(items, id: \.self) { item in
+                Button {
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = true
+                    withTransaction(transaction) {
+                        selection = item
+                    }
+                } label: {
+                    VStack(spacing: 10) {
+                        Text(title(item))
+                            .font(RobloxFont.medium(16))
+                            .foregroundStyle(selection == item ? RobloxColor.text : RobloxColor.secondaryText)
+                        Rectangle()
+                            .fill(selection == item ? RobloxColor.text : Color.clear)
+                            .frame(height: 2)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selection == item ? .isSelected : [])
+            }
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(RobloxColor.border)
+                .frame(height: 1)
+        }
+    }
+}
+
 struct ChipPicker<Item: Hashable>: View {
     let items: [Item]
     @Binding var selection: Item

@@ -64,6 +64,21 @@ struct AvatarAssetDTO: Decodable {
     let name: String
     let assetType: AvatarAssetTypeDTO?
     let currentVersionId: Int?
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case assetType
+        case currentVersionId
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(Int.self, forKey: .id)
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? "Item"
+        assetType = try container.decodeIfPresent(AvatarAssetTypeDTO.self, forKey: .assetType)
+        currentVersionId = try container.decodeIfPresent(Int.self, forKey: .currentVersionId)
+    }
 }
 
 struct BodyColor3DTO: Decodable {
@@ -110,7 +125,32 @@ struct AvatarDTO: Decodable {
     let bodyColor3s: BodyColor3DTO?
     let bodyColors: BodyColorIDsDTO?
     let assets: [AvatarAssetDTO]?
-    let emotes: [AvatarAssetDTO]?
+    let emotes: [AvatarEmoteDTO]?
+}
+
+/// Equipped emotes are not shaped like worn assets. Roblox sends
+/// `{ assetId, assetName, position }`, and an older payload used `{ id, name }`.
+struct AvatarEmoteDTO: Decodable {
+    let id: Int
+    let name: String
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case assetId
+        case assetName
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let assetID = try container.decodeIfPresent(Int.self, forKey: .assetId) {
+            id = assetID
+            name = try container.decodeIfPresent(String.self, forKey: .assetName) ?? "Emote"
+        } else {
+            id = try container.decode(Int.self, forKey: .id)
+            name = try container.decodeIfPresent(String.self, forKey: .name) ?? "Emote"
+        }
+    }
 }
 
 struct OutfitListDTO: Decodable {
@@ -404,6 +444,39 @@ enum RobloxDate {
     }()
 
     static func parse(_ string: String) -> Date? {
-        fractional.date(from: string) ?? basic.date(from: string)
+        if let date = fractional.date(from: string) ?? basic.date(from: string) {
+            return date
+        }
+        // Roblox sends a variable number of fractional digits, including a
+        // single digit such as ".9Z", which the stock ISO parser rejects.
+        if let normalized = millisecondString(from: string),
+           let date = fractional.date(from: normalized) ?? basic.date(from: normalized) {
+            return date
+        }
+        if let stripped = stringWithoutFraction(string),
+           let date = basic.date(from: stripped) {
+            return date
+        }
+        return nil
+    }
+
+    private static func timezoneIndex(in string: String, after start: String.Index) -> String.Index? {
+        string[start...].firstIndex(where: { $0 == "Z" || $0 == "+" || $0 == "-" })
+    }
+
+    private static func millisecondString(from string: String) -> String? {
+        guard let dot = string.firstIndex(of: ".") else { return nil }
+        let digitsStart = string.index(after: dot)
+        guard let timezone = timezoneIndex(in: string, after: digitsStart) else { return nil }
+        let digits = string[digitsStart..<timezone].filter(\.isNumber)
+        guard !digits.isEmpty else { return nil }
+        let millis = String(digits.prefix(3)).padding(toLength: 3, withPad: "0", startingAt: 0)
+        return String(string[..<dot]) + "." + millis + String(string[timezone...])
+    }
+
+    private static func stringWithoutFraction(_ string: String) -> String? {
+        guard let dot = string.firstIndex(of: ".") else { return nil }
+        guard let timezone = timezoneIndex(in: string, after: string.index(after: dot)) else { return nil }
+        return String(string[..<dot]) + String(string[timezone...])
     }
 }

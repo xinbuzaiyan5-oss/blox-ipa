@@ -85,11 +85,14 @@ struct EditProfileView: View {
                         Image(uiImage: image)
                             .resizable()
                             .scaledToFill()
-                    } else if let url = draft.avatarImageURL {
-                        RemoteImage(url: url, contentMode: .fit, placeholderIcon: .person)
                     } else {
-                        BlockyAvatar(configuration: draft.appearance ?? .standard, showsPlatform: false)
-                            .padding(8)
+                        Avatar3DView(
+                            configuration: draft.appearance ?? .standard,
+                            interaction: .none,
+                            autoRotate: false,
+                            showsFloor: false
+                        )
+                        .padding(4)
                     }
                 }
                 .frame(width: 96, height: 118)

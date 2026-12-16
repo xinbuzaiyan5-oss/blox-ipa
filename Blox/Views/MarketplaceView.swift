@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct MarketplaceView: View {
+    var showsBack: Bool = false
+
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var router: Router
 
@@ -19,7 +21,7 @@ struct MarketplaceView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.md) {
-                ScreenHeader(title: "Marketplace", subtitle: "Real public catalog · local previews") {
+                ScreenHeader(title: "Marketplace", subtitle: "Real public catalog · local previews", showBack: showsBack) {
                     Button {
                         router.present(.importProfile)
                     } label: {

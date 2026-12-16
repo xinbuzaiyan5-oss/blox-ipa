@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct MomentsView: View {
+    var showsBack: Bool = true
+
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var router: Router
 
@@ -26,7 +28,7 @@ struct MomentsView: View {
                 ScreenHeader(
                     title: "Moments",
                     subtitle: "\(store.presets.count) saved look\(store.presets.count == 1 ? "" : "s")",
-                    showBack: true
+                    showBack: showsBack
                 ) {
                     Button {
                         router.push(.appearance)
@@ -123,8 +125,13 @@ struct MomentsView: View {
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
-                BlockyAvatar(configuration: store.me.appearance ?? .standard, showsPlatform: false)
-                    .padding(8)
+                Avatar3DView(
+                    configuration: store.me.appearance ?? .standard,
+                    interaction: .none,
+                    autoRotate: false,
+                    showsFloor: false
+                )
+                .padding(4)
             }
             .frame(width: 92, height: 118)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

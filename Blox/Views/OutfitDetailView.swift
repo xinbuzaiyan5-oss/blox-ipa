@@ -124,49 +124,21 @@ struct OutfitDetailView: View {
     }
 
     private var hero: some View {
-        ZStack {
-            LinearGradient(
-                colors: [
-                    RobloxColor.forHex(avatar?.bodyColors.torso ?? "3D3D46").opacity(0.65),
-                    RobloxColor.black
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            Circle()
-                .fill(.white.opacity(0.06))
-                .frame(width: 250, height: 250)
-                .offset(x: 100, y: -80)
-
-            if let avatar {
-                Avatar3DView(
-                    configuration: avatar,
-                    interaction: .horizontal,
-                    autoRotate: true,
-                    showsFloor: true
-                )
-                .padding(.horizontal, 18)
-                .padding(.vertical, 4)
-                .accessibilityElement()
-                .accessibilityLabel("3D outfit preview")
-                .accessibilityValue("Drag horizontally to rotate")
-            } else {
-                RemoteImage(url: outfit.thumbnailURL, contentMode: .fit, placeholderIcon: .outfit)
-                    .padding(Spacing.lg)
-            }
-        }
-        .frame(height: 330)
-        .clipShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
-        .overlay(alignment: .topLeading) {
-            HStack(spacing: 6) {
-                LocalPill(text: "PREVIEW")
-                if outfit.isEditable {
-                    TagChip(text: "Editable", color: .white, background: .white.opacity(0.16))
+        RobloxAvatarPortrait(
+            imageURL: outfit.thumbnailURL,
+            configuration: avatar ?? .standard,
+            height: 330
+        )
+            .overlay(alignment: .topLeading) {
+                HStack(spacing: 6) {
+                    LocalPill(text: "PREVIEW")
+                    if outfit.isEditable {
+                        TagChip(text: "Editable", color: .white, background: .white.opacity(0.16))
+                    }
                 }
+                .padding(12)
             }
-            .padding(12)
-        }
-        .padding(.horizontal, Spacing.md)
+            .padding(.horizontal, Spacing.md)
     }
 
     private func itemsSection(_ avatar: AvatarConfiguration) -> some View {

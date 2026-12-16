@@ -365,12 +365,17 @@ struct OutfitCard: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
                         .fill(RobloxColor.field)
-                    if outfit.avatar != nil {
-                        BlockyAvatar(configuration: outfit.avatar ?? .standard, showsPlatform: false)
-                            .padding(8)
-                    } else {
+                    if outfit.thumbnailURL != nil {
                         RemoteImage(url: outfit.thumbnailURL, contentMode: .fit, placeholderIcon: .outfit)
                             .padding(4)
+                    } else if let avatar = outfit.avatar {
+                        Avatar3DView(
+                            configuration: avatar,
+                            interaction: .none,
+                            autoRotate: false,
+                            showsFloor: false
+                        )
+                        .padding(4)
                     }
                 }
                 .frame(height: 130)
@@ -400,8 +405,18 @@ struct PresetCard: View {
                         startPoint: .top,
                         endPoint: .bottom
                     )
-                    BlockyAvatar(configuration: preset.avatar ?? .standard, showsPlatform: false)
-                        .padding(10)
+                    if let url = preset.thumbnailURL {
+                        RemoteImage(url: url, contentMode: .fit, placeholderIcon: .person, showsPlaceholderBackground: false)
+                            .padding(6)
+                    } else {
+                        Avatar3DView(
+                            configuration: preset.avatar ?? .standard,
+                            interaction: .none,
+                            autoRotate: false,
+                            showsFloor: false
+                        )
+                        .padding(6)
+                    }
                 }
                 .frame(height: 158)
                 .overlay(alignment: .topTrailing) {

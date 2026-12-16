@@ -99,12 +99,15 @@ struct AppearanceEditorView: View {
     }
 
     private func previewCard(height: CGFloat) -> some View {
-        ZStack {
+        let showingOfficial = loaded && draft == store.me.appearance && store.me.avatarImageURL != nil
+        return ZStack {
             LinearGradient(
-                colors: [
-                    RobloxColor.forHex(draft.bodyColors.torso).opacity(0.55),
-                    RobloxColor.black
-                ],
+                colors: showingOfficial
+                    ? [Color(hex: 0xF5F7FA), Color(hex: 0xE6EAF0)]
+                    : [
+                        RobloxColor.forHex(draft.bodyColors.torso).opacity(0.55),
+                        RobloxColor.black
+                    ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -113,25 +116,39 @@ struct AppearanceEditorView: View {
                 .frame(width: 240, height: 240)
                 .offset(x: 90, y: -70)
 
-            Avatar3DView(
-                configuration: draft,
-                interaction: .full,
-                autoRotate: true,
-                showsFloor: true
-            )
-            .padding(.horizontal, 6)
-            .accessibilityElement()
-            .accessibilityLabel("3D avatar preview")
-            .accessibilityValue("Drag to rotate the model, pinch to zoom")
-
-            VStack {
-                Spacer()
-                Text("Drag to rotate · Pinch to zoom")
-                    .font(RobloxFont.medium(9.5))
-                    .foregroundStyle(.white.opacity(0.5))
-                    .padding(.bottom, 11)
+            if loaded, draft == store.me.appearance, let url = store.me.avatarImageURL {
+                RemoteImage(
+                    url: url,
+                    contentMode: .fit,
+                    placeholderIcon: .person,
+                    showsPlaceholderBackground: false
+                )
+                .padding(.horizontal, 28)
+                .padding(.vertical, 8)
+                .accessibilityLabel("Current Roblox avatar")
+            } else {
+                Avatar3DView(
+                    configuration: draft,
+                    interaction: .full,
+                    autoRotate: false,
+                    showsFloor: true
+                )
+                .padding(.horizontal, 6)
+                .accessibilityElement()
+                .accessibilityLabel("3D avatar preview")
+                .accessibilityValue("Drag to rotate the model, pinch to zoom")
             }
-            .allowsHitTesting(false)
+
+            if !showingOfficial {
+                VStack {
+                    Spacer()
+                    Text("Drag to rotate · Pinch to zoom")
+                        .font(RobloxFont.medium(9.5))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .padding(.bottom, 11)
+                }
+                .allowsHitTesting(false)
+            }
         }
         .frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
@@ -141,7 +158,7 @@ struct AppearanceEditorView: View {
                 if let username = store.me.lookSourceUsername {
                     Text("@\(username)")
                         .font(RobloxFont.bold(10))
-                        .foregroundStyle(.white.opacity(0.75))
+                        .foregroundStyle(showingOfficial ? RobloxColor.text.opacity(0.7) : .white.opacity(0.75))
                 }
             }
             .padding(12)
@@ -149,7 +166,7 @@ struct AppearanceEditorView: View {
         .overlay(alignment: .topTrailing) {
             Text(draft.playerAvatarType)
                 .font(RobloxFont.bold(9))
-                .foregroundStyle(.white.opacity(0.6))
+                .foregroundStyle(showingOfficial ? RobloxColor.secondaryText : .white.opacity(0.6))
                 .padding(12)
         }
         .padding(.horizontal, Spacing.md)

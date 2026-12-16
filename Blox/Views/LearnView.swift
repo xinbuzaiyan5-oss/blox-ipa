@@ -31,7 +31,7 @@ struct LearnView: View {
                         icon: .outfit,
                         tint: RobloxColor.purple,
                         title: "Avatars and outfits",
-                        detail: "Current appearance, equipped assets, and saved outfits come from the public avatar API. The editor rebuilds that data as an interactive 3D model you can rotate and zoom."
+                        detail: "Usernames, display names, equipped items, and outfits come from the public avatar API. The Me tab shows Roblox's own full-body render. Saving a look stores a local visual preset and does not change Roblox."
                     )
                     divider
                     fact(

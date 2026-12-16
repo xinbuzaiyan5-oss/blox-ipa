@@ -433,6 +433,15 @@ final class AppStore: ObservableObject {
     ) async -> Bool {
         importPhase = .importing("Saving profile…")
         var profile = preview
+        if profile.avatar == nil {
+            profile.avatar = try? await api.avatarConfiguration(for: profile.id)
+        }
+        if profile.fullBodyURL == nil || profile.headshotURL == nil {
+            if let thumbs = try? await api.userThumbnails(for: profile.id) {
+                profile.headshotURL = profile.headshotURL ?? thumbs.headshot
+                profile.fullBodyURL = profile.fullBodyURL ?? thumbs.fullBody
+            }
+        }
         profile.isImported = true
         profile.importedAt = profile.importedAt ?? Date()
         upsertProfile(profile, imported: true)
@@ -441,12 +450,16 @@ final class AppStore: ObservableObject {
             addFriend(profile: profile, source: "Imported profile")
         }
 
+        if profile.avatar != nil, preset(for: profile.id) == nil {
+            saveImportedLook(profile)
+        }
+
         if includeFriends, profile.friendCount > 0 {
             importPhase = .importing("Loading friends…")
             do {
                 let count = try await importFriends(for: profile, addToFriends: true)
                 if count == 0 {
-                    lastFriendsImportNote = "This profile has no public friends to import."
+                    lastFriendsImportNote = "Roblox didn't return a public friend list for this player."
                 }
             } catch {
                 let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
@@ -467,13 +480,13 @@ final class AppStore: ObservableObject {
     }
 
     @discardableResult
-    func importFriends(for profile: RobloxProfile, addToFriends: Bool) async throws -> Int {
+    func importFriends(for target: RobloxProfile, addToFriends: Bool) async throws -> Int {
         friendsLoading = true
         friendsError = nil
         defer { friendsLoading = false }
 
         let results = try await api.friends(
-            userID: profile.id,
+            userID: target.id,
             proxyURL: settings.friendsProxyURL
         )
         guard !results.isEmpty else { return 0 }
@@ -490,10 +503,22 @@ final class AppStore: ObservableObject {
             }
         }
 
+        let detailedLimit = min(results.count, 40)
         for (index, result) in results.enumerated() {
-            importProgress = "Adding friends \(index + 1)/\(results.count)…"
+            importProgress = "Loading friend \(index + 1) of \(results.count)…"
             let existing = profile(for: result.summary.id)
-            let stub = RobloxProfile(
+            let detailed = index < detailedLimit
+                ? try? await api.profile(id: result.summary.id)
+                : nil
+            let stub: RobloxProfile
+            if var loaded = detailed {
+                loaded.isImported = existing?.isImported ?? loaded.isImported
+                loaded.importedAt = existing?.importedAt ?? loaded.importedAt
+                loaded.headshotURL = loaded.headshotURL ?? headshots[result.summary.id] ?? existing?.headshotURL
+                loaded.fullBodyURL = loaded.fullBodyURL ?? fullBodies[result.summary.id] ?? existing?.fullBodyURL
+                stub = loaded
+            } else {
+                stub = RobloxProfile(
                 id: result.summary.id,
                 username: result.summary.name,
                 displayName: result.summary.displayName,
@@ -515,13 +540,14 @@ final class AppStore: ObservableObject {
                 isImported: existing?.isImported ?? false,
                 importedAt: existing?.importedAt
             )
+            }
             upsertProfile(stub)
             if addToFriends {
                 addFriend(
                     profile: stub,
                     status: result.status,
                     isOnline: result.isOnline,
-                    source: "Imported from @\(profile.username)"
+                    source: "Imported from @\(target.username)"
                 )
             }
         }
@@ -671,9 +697,30 @@ final class AppStore: ObservableObject {
         me.lookSourceUsername = source.username
         me.lookSourceDisplayName = source.displayName
         me.customAvatarData = nil
+        saveImportedLook(source)
 
-        if preset(for: source.id) == nil {
-            let preset = OutfitPreset(
+        addNotification(
+            title: "Look applied",
+            body: "Your profile now previews @\(source.username)'s look locally. Your name, Robux, counts, and badges were not changed.",
+            kind: "look"
+        )
+        showBanner("Look recreated locally. Nothing was changed on Roblox.", style: .success)
+        Haptics.success(enabled: settings.hapticsEnabled)
+    }
+
+    /// Stores a visual copy of a public look. It does not equip items or write to Roblox.
+    private func saveImportedLook(_ source: RobloxProfile) {
+        guard let avatar = source.avatar else { return }
+        if let existing = preset(for: source.id) {
+            if let index = presets.firstIndex(where: { $0.id == existing.id }) {
+                presets[index].avatar = avatar
+                presets[index].thumbnailURL = source.fullBodyURL ?? presets[index].thumbnailURL
+                presets[index].name = "\(source.displayName)'s look"
+            }
+            return
+        }
+        presets.insert(
+            OutfitPreset(
                 id: UUID(),
                 name: "\(source.displayName)'s look",
                 sourceProfileID: source.id,
@@ -683,17 +730,9 @@ final class AppStore: ObservableObject {
                 thumbnailURL: source.fullBodyURL,
                 createdAt: Date(),
                 note: "Local visual recreation. Items are not owned or equipped on Roblox."
-            )
-            presets.insert(preset, at: 0)
-        }
-
-        addNotification(
-            title: "Look applied",
-            body: "Your profile now previews @\(source.username)'s look locally. Your name, Robux, counts, and badges were not changed.",
-            kind: "look"
+            ),
+            at: 0
         )
-        showBanner("Look recreated locally. Nothing was changed on Roblox.", style: .success)
-        Haptics.success(enabled: settings.hapticsEnabled)
     }
 
     func saveCurrentLook(name: String? = nil) {
