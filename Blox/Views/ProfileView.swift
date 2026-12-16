@@ -232,14 +232,14 @@ struct ProfileView: View {
                 .buttonStyle(PrimaryPillButtonStyle(background: .white.opacity(0.16), foreground: .white))
             }
 
-            ChipPicker(
+            UnderlineTabs(
                 items: ProfileTab.allCases,
                 selection: $selectedTab,
-                title: { $0.title },
-                icon: { $0.icon }
+                title: { $0.title }
             )
 
-            switch selectedTab {
+            Group {
+                switch selectedTab {
             case .about:
                 myAbout
             case .outfits:
@@ -251,6 +251,8 @@ struct ProfileView: View {
             case .games:
                 myGames
             }
+            }
+            .animation(nil, value: selectedTab)
         }
         .padding(.top, Spacing.md)
     }
@@ -688,14 +690,14 @@ struct ProfileView: View {
                     .buttonStyle(PrimaryPillButtonStyle(background: .white.opacity(0.16), foreground: .white))
                 }
 
-                ChipPicker(
+                UnderlineTabs(
                     items: ProfileTab.allCases,
                     selection: $selectedTab,
-                    title: { $0.title },
-                    icon: { $0.icon }
+                    title: { $0.title }
                 )
 
-                switch selectedTab {
+                Group {
+                    switch selectedTab {
                 case .about:
                     otherAbout(profile)
                 case .outfits:
@@ -707,6 +709,8 @@ struct ProfileView: View {
                 case .games:
                     otherGames(profile)
                 }
+                }
+                .animation(nil, value: selectedTab)
             }
             .padding(.top, Spacing.md)
         } else if let profileID, store.profileLoadingIDs.contains(profileID) {
