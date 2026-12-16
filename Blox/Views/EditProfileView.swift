@@ -51,6 +51,9 @@ struct EditProfileView: View {
                 countsSection
                 badgesSection
                 appearanceSection
+                if draft.spoofedProfileID != nil {
+                    spoofSection
+                }
                 saveBar
 
                 LocalOnlyNotice(
@@ -394,6 +397,28 @@ struct EditProfileView: View {
                 }
                 .buttonStyle(SecondaryPillButtonStyle())
             }
+        }
+        .robloxCard()
+        .padding(.horizontal, Spacing.md)
+    }
+
+    private var spoofSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Imported identity")
+                .font(RobloxFont.bold(14))
+                .foregroundStyle(RobloxColor.text)
+            Text("Your Me tab is mirroring a saved public profile. Editing name or counts here overrides that preview locally.")
+                .font(RobloxFont.regular(11.5))
+                .foregroundStyle(RobloxColor.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                store.clearSpoofedIdentity()
+                draft.spoofedProfileID = nil
+            } label: {
+                Text("Stop mirroring imported profile")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(SecondaryPillButtonStyle())
         }
         .robloxCard()
         .padding(.horizontal, Spacing.md)

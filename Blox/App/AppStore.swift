@@ -384,12 +384,17 @@ final class AppStore: ObservableObject {
     }
 
     func loadProfile(id: Int, forceRefresh: Bool = false) async {
-        if !forceRefresh, profile(for: id) != nil { return }
+        if !forceRefresh,
+           let cached = profile(for: id),
+           cached.avatar != nil,
+           !cached.username.isEmpty {
+            return
+        }
         profileLoadingIDs.insert(id)
         defer { profileLoadingIDs.remove(id) }
         do {
             let profile = try await api.profile(id: id, forceRefresh: forceRefresh)
-            upsertProfile(profile)
+            upsertProfile(profile, imported: importedProfileIDs.contains(profile.id))
         } catch {
             show(error: error, title: "Couldn't load profile", retry: { [weak self] in
                 Task { await self?.loadProfile(id: id, forceRefresh: true) }
@@ -407,6 +412,8 @@ final class AppStore: ObservableObject {
         importPhase = .resolving
         lastFriendsImportNote = nil
         do {
+            importProgress = "Checking connection…"
+            try await api.verifyReachable()
             let summary = try await api.resolveUsername(username)
             importProgress = "Loading profile…"
             let profile = try await api.profile(id: summary.id, forceRefresh: false)
@@ -429,7 +436,8 @@ final class AppStore: ObservableObject {
     func confirmImport(
         profile preview: RobloxProfile,
         includeFriends: Bool,
-        addAsFriend: Bool
+        addAsFriend: Bool,
+        useAsLocalIdentity: Bool = false
     ) async -> Bool {
         importPhase = .importing("Saving profile…")
         var profile = preview
@@ -472,11 +480,75 @@ final class AppStore: ObservableObject {
             body: "Profile, avatar, and outfits are available offline. Their look can be saved as a local preset.",
             kind: "import"
         )
+        if useAsLocalIdentity {
+            await adoptSpoofedIdentity(from: profile, mirrorFriends: includeFriends)
+        }
+
         importProgress = ""
         importPhase = .success(profile.id)
         showBanner("@\(profile.username) imported.", style: .success)
         Haptics.success(enabled: settings.hapticsEnabled)
         return true
+    }
+
+    /// Mirrors a public profile as your local Me-tab identity (name, counts, avatar).
+    /// Nothing is sent to Roblox.
+    func adoptSpoofedIdentity(from profile: RobloxProfile, mirrorFriends: Bool = false) async {
+        var source = profile
+        if source.avatar == nil {
+            source.avatar = try? await api.avatarConfiguration(for: profile.id, forceRefresh: true)
+        }
+        if source.fullBodyURL == nil || source.headshotURL == nil,
+           let thumbs = try? await api.userThumbnails(for: profile.id) {
+            source.headshotURL = source.headshotURL ?? thumbs.headshot
+            source.fullBodyURL = source.fullBodyURL ?? thumbs.fullBody
+        }
+        upsertProfile(source, imported: true)
+
+        me.username = source.username
+        me.displayName = source.displayName
+        me.description = source.about.isEmpty ? me.description : source.about
+        me.isVerified = source.hasVerifiedBadge
+        me.followerCount = source.followerCount
+        me.followingCount = source.followingCount
+        me.useImportedFriendCount = true
+        me.spoofedProfileID = source.id
+        me.customAvatarData = nil
+
+        if let avatar = source.avatar {
+            me.appearance = avatar
+            me.avatarImageURL = source.fullBodyURL
+            me.headshotURL = source.headshotURL
+            me.lookSourceUserID = source.id
+            me.lookSourceUsername = source.username
+            me.lookSourceDisplayName = source.displayName
+            saveImportedLook(source)
+        }
+
+        if mirrorFriends, source.friendCount > 0 {
+            do {
+                _ = try await importFriends(for: source, addToFriends: true)
+            } catch {
+                lastFriendsImportNote = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            }
+        }
+
+        addNotification(
+            title: "Local profile updated",
+            body: "Your Me tab now mirrors @\(source.username). This is stored only on this device.",
+            kind: "spoof"
+        )
+        showBanner("Now previewing as @\(source.username) locally.", style: .success)
+        Haptics.success(enabled: settings.hapticsEnabled)
+    }
+
+    func clearSpoofedIdentity() {
+        guard me.spoofedProfileID != nil else { return }
+        me.spoofedProfileID = nil
+        me.lookSourceUserID = nil
+        me.lookSourceUsername = nil
+        me.lookSourceDisplayName = nil
+        showBanner("Switched back to your custom local identity.", style: .info)
     }
 
     @discardableResult
@@ -656,8 +728,39 @@ final class AppStore: ObservableObject {
     }
 
     func bootstrap() async {
-        guard homeSections.isEmpty, !homeLoading else { return }
-        await refreshHome()
+        if homeSections.isEmpty, !homeLoading {
+            await refreshHome()
+        }
+        await refreshImportedProfilesIfNeeded()
+        await refreshSpoofedIdentityIfNeeded()
+    }
+
+    private func refreshImportedProfilesIfNeeded() async {
+        let stale = profiles.filter { profile in
+            importedProfileIDs.contains(profile.id)
+                && (profile.avatar == nil || profile.outfits.isEmpty || profile.headshotURL == nil)
+        }
+        guard !stale.isEmpty else { return }
+        for profile in stale.prefix(12) {
+            guard let updated = try? await api.profile(id: profile.id, forceRefresh: true) else { continue }
+            upsertProfile(updated, imported: true)
+        }
+    }
+
+    private func refreshSpoofedIdentityIfNeeded() async {
+        guard let id = me.spoofedProfileID else { return }
+        guard let profile = try? await api.profile(id: id, forceRefresh: true) else { return }
+        upsertProfile(profile, imported: true)
+        me.username = profile.username
+        me.displayName = profile.displayName
+        me.followerCount = profile.followerCount
+        me.followingCount = profile.followingCount
+        me.isVerified = profile.hasVerifiedBadge
+        if let avatar = profile.avatar {
+            me.appearance = avatar
+            me.avatarImageURL = profile.fullBodyURL ?? me.avatarImageURL
+            me.headshotURL = profile.headshotURL ?? me.headshotURL
+        }
     }
 
     func importProfile(_ profile: RobloxProfile) {

@@ -90,14 +90,16 @@ actor RobloxAPI {
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = 25
         configuration.timeoutIntervalForResource = 50
-        configuration.requestCachePolicy = .returnCacheDataElseLoad
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.waitsForConnectivity = true
         configuration.httpShouldSetCookies = true
         configuration.httpCookieStorage = .shared
         configuration.httpCookieAcceptPolicy = .always
         configuration.httpAdditionalHeaders = [
-            "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+            "User-Agent": "RobloxMobile/2.750.2040 (iPhone17,1; iOS 18.0; Scale/3.00)",
             "Accept": "application/json",
-            "Accept-Language": "en-US,en;q=0.9"
+            "Accept-Language": "en-US,en;q=0.9",
+            "RBX-Client-Version": "2.750.2040"
         ]
         session = URLSession(configuration: configuration)
 
@@ -117,6 +119,13 @@ actor RobloxAPI {
 
         let encoder = JSONEncoder()
         self.encoder = encoder
+    }
+
+    // MARK: - Connectivity
+
+    /// Confirms Roblox's public APIs are reachable before a multi-step import.
+    func verifyReachable() async throws {
+        _ = try await request(try makeURL(usersBase, "/v1/users/1")) as UserDetailsDTO
     }
 
     // MARK: - Username resolution
@@ -400,28 +409,29 @@ actor RobloxAPI {
             return cached.avatar
         }
 
-        do {
-            let dto: AvatarDTO = try await request(
-                try makeURL(avatarBase, "/v2/avatar/users/\(userID)/avatar")
-            )
-            var configuration = try Self.avatarConfiguration(from: dto, userID: userID)
-            configuration.assets = await attachAssetThumbnails(to: configuration.assets)
-            avatarCache[userID] = (configuration, Date())
-            return configuration
-        } catch {
-            // v1 is still public and provides the same assets with BrickColor ids.
+        if forceRefresh {
+            avatarCache.removeValue(forKey: userID)
+        }
+
+        var lastError: Error?
+        for path in [
+            "/v2/avatar/users/\(userID)/avatar",
+            "/v1/users/\(userID)/avatar"
+        ] {
             do {
-                let dto: AvatarDTO = try await request(
-                    try makeURL(avatarBase, "/v1/users/\(userID)/avatar")
-                )
+                let dto: AvatarDTO = try await request(try makeURL(avatarBase, path))
                 var configuration = try Self.avatarConfiguration(from: dto, userID: userID)
                 configuration.assets = await attachAssetThumbnails(to: configuration.assets)
                 avatarCache[userID] = (configuration, Date())
                 return configuration
             } catch {
-                throw RobloxAPIError.avatarUnavailable("user \(userID)")
+                lastError = error
             }
         }
+        if let error = lastError as? RobloxAPIError {
+            throw error
+        }
+        throw RobloxAPIError.avatarUnavailable("user \(userID)")
     }
 
     private static func avatarConfiguration(from dto: AvatarDTO, userID: Int) throws -> AvatarConfiguration {
@@ -550,26 +560,37 @@ actor RobloxAPI {
     // MARK: - Thumbnails
 
     func userThumbnails(for userID: Int) async throws -> (headshot: URL?, fullBody: URL?) {
-        let fullBody: ThumbnailDTO = try await request(
-            try makeURL(thumbnailsBase, "/v1/users/avatar", query: [
-                URLQueryItem(name: "userIds", value: String(userID)),
-                URLQueryItem(name: "size", value: "720x720"),
-                URLQueryItem(name: "format", value: "Png"),
-                URLQueryItem(name: "isCircular", value: "false")
-            ])
+        let fullBody = try await pollUserThumbnail(
+            path: "/v1/users/avatar",
+            userID: userID,
+            size: "720x720"
         )
-        let headshot: ThumbnailDTO = try await request(
-            try makeURL(thumbnailsBase, "/v1/users/avatar-headshot", query: [
-                URLQueryItem(name: "userIds", value: String(userID)),
-                URLQueryItem(name: "size", value: "420x420"),
-                URLQueryItem(name: "format", value: "Png"),
-                URLQueryItem(name: "isCircular", value: "false")
-            ])
+        let headshot = try await pollUserThumbnail(
+            path: "/v1/users/avatar-headshot",
+            userID: userID,
+            size: "420x420"
         )
-        return (
-            headshot: Self.imageURL(from: headshot.data.first),
-            fullBody: Self.imageURL(from: fullBody.data.first)
-        )
+        return (headshot: headshot, fullBody: fullBody)
+    }
+
+    private func pollUserThumbnail(path: String, userID: Int, size: String) async throws -> URL? {
+        for attempt in 0..<4 {
+            let response: ThumbnailDTO = try await request(
+                try makeURL(thumbnailsBase, path, query: [
+                    URLQueryItem(name: "userIds", value: String(userID)),
+                    URLQueryItem(name: "size", value: size),
+                    URLQueryItem(name: "format", value: "Png"),
+                    URLQueryItem(name: "isCircular", value: "false")
+                ])
+            )
+            if let url = Self.imageURL(from: response.data.first) {
+                return url
+            }
+            let state = response.data.first?.state.lowercased() ?? ""
+            guard state == "pending" || state == "inprogress", attempt < 3 else { break }
+            try await Task.sleep(nanoseconds: UInt64(400 + attempt * 350) * 1_000_000)
+        }
+        return nil
     }
 
     func avatarThumbnails(ids: [Int], size: String = "420x420") async throws -> [Int: URL] {

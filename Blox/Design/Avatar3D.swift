@@ -303,44 +303,53 @@ struct Avatar3DView: UIViewRepresentable {
 
 // MARK: - Official render
 
-/// Roblox's own full-body render. This is the picture the mobile app uses for
-/// a player's current avatar. The local 3D body is only a stand-in when that
-/// render has not come back yet.
+/// Avatar tab portrait: interactive 3D like the Roblox mobile avatar editor.
+/// Flat thumbnail renders are only used when there is no configuration to build from.
 struct RobloxAvatarPortrait: View {
     var imageURL: URL?
     var configuration: AvatarConfiguration
     var height: CGFloat = 340
+    var interaction: AvatarInteraction = .horizontal
+
+    private var hasRenderableBody: Bool {
+        configuration != .standard || !configuration.assets.isEmpty
+    }
 
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [Color(hex: 0xF5F7FA), Color(hex: 0xE6EAF0)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            if let imageURL {
-                RemoteImage(
-                    url: imageURL,
-                    contentMode: .fit,
-                    placeholderIcon: .person,
-                    showsPlaceholderBackground: false
-                )
-                .padding(.horizontal, 36)
-                .padding(.vertical, 10)
-                .accessibilityLabel("Avatar")
-            } else {
-                Avatar3DView(
+        Group {
+            if hasRenderableBody {
+                AvatarStage(
                     configuration: configuration,
-                    interaction: .horizontal,
-                    autoRotate: false,
-                    showsFloor: false
+                    height: height,
+                    interaction: interaction
                 )
-                .padding(.horizontal, 12)
-                .accessibilityLabel("Avatar preview")
+            } else if let imageURL {
+                ZStack {
+                    LinearGradient(
+                        colors: [Color(hex: 0xF5F7FA), Color(hex: 0xE6EAF0)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    RemoteImage(
+                        url: imageURL,
+                        contentMode: .fit,
+                        placeholderIcon: .person,
+                        showsPlaceholderBackground: false
+                    )
+                    .padding(.horizontal, 36)
+                    .padding(.vertical, 10)
+                    .accessibilityLabel("Avatar")
+                }
+                .frame(height: height)
+                .clipShape(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous))
+            } else {
+                AvatarStage(
+                    configuration: configuration,
+                    height: height,
+                    interaction: interaction
+                )
             }
         }
-        .frame(height: height)
-        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 

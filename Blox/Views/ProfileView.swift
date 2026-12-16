@@ -152,6 +152,11 @@ struct ProfileView: View {
                 Menu {
                     if isMe {
                         Button("Edit profile", systemImage: "pencil") { router.push(.editProfile) }
+                        if store.me.spoofedProfileID != nil {
+                            Button("Stop mirroring imported profile", systemImage: "person.crop.circle.badge.xmark") {
+                                store.clearSpoofedIdentity()
+                            }
+                        }
                         Button("Appearance", systemImage: "person.crop.rectangle") { router.push(.appearance) }
                         Button("Inventory", systemImage: "shippingbox") { router.push(.inventory) }
                         Button("Save current look", systemImage: "square.and.arrow.down") {
@@ -170,6 +175,9 @@ struct ProfileView: View {
                         }
                         Button("Save their look", systemImage: "tshirt") {
                             Task { await store.saveProfileLook(profile) }
+                        }
+                        Button("Use as my local profile", systemImage: "person.crop.circle") {
+                            Task { await store.adoptSpoofedIdentity(from: profile, mirrorFriends: false) }
                         }
                         if let url = URL(string: "https://www.roblox.com/users/\(profile.id)/profile") {
                             ShareLink(item: url) {
@@ -258,6 +266,9 @@ struct ProfileView: View {
     }
 
     private var myLookNote: String {
+        if store.me.spoofedProfileID != nil {
+            return "Local preview as @\(store.me.username) · not sent to Roblox"
+        }
         if store.me.hasCustomPhoto { return "Custom photo · local only" }
         if let username = store.me.lookSourceUsername {
             return "Previewing @\(username)'s look locally"
@@ -440,7 +451,8 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 12) {
             RobloxAvatarPortrait(
                 imageURL: store.me.avatarImageURL,
-                configuration: store.me.appearance ?? .standard
+                configuration: store.me.appearance ?? .standard,
+                interaction: .full
             )
 
             VStack(alignment: .leading, spacing: 5) {
@@ -867,7 +879,8 @@ struct ProfileView: View {
         VStack(alignment: .leading, spacing: 12) {
             RobloxAvatarPortrait(
                 imageURL: profile.fullBodyURL,
-                configuration: profile.avatar ?? .standard
+                configuration: profile.avatar ?? .standard,
+                interaction: .full
             )
 
             VStack(alignment: .leading, spacing: 5) {

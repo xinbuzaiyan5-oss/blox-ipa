@@ -46,13 +46,11 @@ Imported profiles keep their real public names, counts, and avatars. Applying a
 look changes your **local preview** only; it never claims ownership of an item
 or writes to Roblox.
 
-The avatar editor is a live SceneKit model, not a flat drawing: drag to spin
-it, pinch to zoom, and every color, scale, and equipped item updates the model
-immediately. Roblox does not serve avatar meshes or clothing textures to
-anonymous clients, so the body is rebuilt locally from public data (body
-colors, scale values, asset types) and equipped items color it using the
-dominant color sampled from their catalog artwork. It is a faithful blocky
-stand-in, not a byte-for-byte copy of Roblox's mesh.
+The Avatar tab and avatar editor use a live SceneKit model (drag to turn, pinch
+to zoom), matching how Roblox mobile presents your character in the avatar
+editor—not a flat thumbnail. Roblox does not serve avatar meshes or clothing
+textures to anonymous clients, so the body is rebuilt locally from public data.
+Flat renders are only a fallback when no avatar configuration is available.
 
 ---
 
@@ -74,8 +72,9 @@ Xcode**. There is no Swift/iOS toolchain on Windows.
 
 1. Open `Blox.xcodeproj`.
 2. Select the **Blox** target → **Signing & Capabilities**.
-3. Pick your team and, if needed, change the bundle identifier from
-   `com.blox.companion` to something unique to you.
+3. Pick your team. The bundle identifier matches the original larp IPA:
+   `xyz.justsal.Blox`. Change it only if you need a unique install beside
+   that build.
 4. Choose an iOS 17 simulator or a connected device and press **Run**.
 
 The project is set to Swift 5 language mode with minimal strict concurrency,
@@ -97,8 +96,8 @@ chmod +x scripts/build-ipa.sh
 ```
 
 Outputs:
-- `build/export/Blox.ipa` for signed builds
-- `build/Blox-unsigned.ipa` for unsigned builds
+- `build/export/*.ipa` for signed builds
+- `build/roblox-larp.ipa` for unsigned builds (same name as the original larp IPA)
 
 `--method` accepts `development` (default), `ad-hoc`, or `app-store-connect`
 (older Xcode: `app-store`).
@@ -118,13 +117,13 @@ The workflow:
 2. Builds `Blox.xcodeproj` for `generic/platform=iOS` in Release with code
    signing disabled.
 3. Strips ad-hoc signatures and packages `Payload/Blox.app` into
-   `Blox-unsigned.ipa` with `ditto`.
-4. Uploads the **Blox-unsigned-ipa** artifact (kept 30 days).
+   `roblox-larp.ipa` with `ditto`.
+4. Uploads the **roblox-larp-ipa** artifact (kept 30 days).
 5. On `main`, publishes a GitHub Release tagged `build-<run number>` with
-   `Blox-unsigned.ipa` and its `.sha256` attached.
+   `roblox-larp.ipa` and its `.sha256` attached.
 
 Grab the IPA from the run summary, the Actions artifact, or the Releases page
-(`…/releases/latest/download/Blox-unsigned.ipa`), then sign it with Sideloadly,
+(`…/releases/latest/download/roblox-larp.ipa`), then sign it with Sideloadly,
 AltStore, or TrollStore.
 
 ### Regenerating project or assets

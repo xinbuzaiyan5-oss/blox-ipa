@@ -10,6 +10,7 @@ struct ImportView: View {
     @State private var username = ""
     @State private var includeFriends = true
     @State private var addAsFriend = true
+    @State private var useAsLocalIdentity = false
     @State private var showBulk = false
     @State private var bulkText = ""
     @FocusState private var fieldFocused: Bool
@@ -147,6 +148,13 @@ struct ImportView: View {
                     subtitle: "Uses Roblox's public friend endpoint when available",
                     isOn: $includeFriends
                 )
+                DividerLine().padding(.leading, 54)
+                toggleRow(
+                    icon: .person,
+                    title: "Use as my local profile",
+                    subtitle: "Me tab shows their name, avatar, and counts (device only)",
+                    isOn: $useAsLocalIdentity
+                )
             }
             .background(RobloxColor.surface)
             .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
@@ -283,17 +291,13 @@ struct ImportView: View {
                 ZStack {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .fill(RobloxColor.field)
-                    if let url = profile.fullBodyURL {
-                        RemoteImage(url: url, contentMode: .fit, placeholderIcon: .person, showsPlaceholderBackground: false)
-                    } else {
-                        Avatar3DView(
-                            configuration: profile.avatar ?? .standard,
-                            interaction: .none,
-                            autoRotate: false,
-                            showsFloor: false
-                        )
-                        .padding(4)
-                    }
+                    Avatar3DView(
+                        configuration: profile.avatar ?? .standard,
+                        interaction: .horizontal,
+                        autoRotate: false,
+                        showsFloor: false
+                    )
+                    .padding(4)
                 }
                 .frame(width: 98, height: 122)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -357,6 +361,13 @@ struct ImportView: View {
                     subtitle: profile.friendCount > 0 ? "Roblox may require a signed-in session" : "This profile has no visible friends",
                     isOn: $includeFriends
                 )
+                DividerLine().padding(.leading, 54)
+                toggleRow(
+                    icon: .person,
+                    title: "Use as my local profile",
+                    subtitle: "Home and Me show this identity on this device only",
+                    isOn: $useAsLocalIdentity
+                )
             }
             .background(RobloxColor.surface)
             .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
@@ -380,7 +391,8 @@ struct ImportView: View {
                         await store.confirmImport(
                             profile: profile,
                             includeFriends: includeFriends,
-                            addAsFriend: addAsFriend
+                            addAsFriend: addAsFriend,
+                            useAsLocalIdentity: useAsLocalIdentity
                         )
                     }
                 } label: {
@@ -457,6 +469,17 @@ struct ImportView: View {
                 .buttonStyle(SecondaryPillButtonStyle())
             }
             .padding(.horizontal, Spacing.md)
+
+            if let profile, !useAsLocalIdentity {
+                Button {
+                    Task { await store.adoptSpoofedIdentity(from: profile, mirrorFriends: false) }
+                } label: {
+                    Text("Use @\(profile.username) as my local profile")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SecondaryPillButtonStyle())
+                .padding(.horizontal, Spacing.md)
+            }
 
             Button {
                 dismiss()

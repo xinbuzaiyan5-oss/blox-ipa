@@ -309,6 +309,8 @@ struct LocalUser: Codable {
     var lookSourceUserID: Int?
     var lookSourceUsername: String?
     var lookSourceDisplayName: String?
+    /// When set, the Me tab mirrors this imported public profile locally.
+    var spoofedProfileID: Int?
     var avatarImageURL: URL?
     var headshotURL: URL?
     var customAvatarData: Data?
@@ -333,6 +335,7 @@ struct LocalUser: Codable {
             lookSourceUserID: nil,
             lookSourceUsername: nil,
             lookSourceDisplayName: nil,
+            spoofedProfileID: nil,
             avatarImageURL: nil,
             headshotURL: nil,
             customAvatarData: nil,

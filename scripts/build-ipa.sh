@@ -100,7 +100,7 @@ if [[ "$UNSIGNED" -eq 1 ]]; then
     exit 1
   fi
 
-  IPA_PATH="$BUILD_DIR/Blox-unsigned.ipa"
+  IPA_PATH="$BUILD_DIR/roblox-larp.ipa"
   rm -rf "$BUILD_DIR/Payload" "$IPA_PATH"
   mkdir -p "$BUILD_DIR/Payload"
   cp -R "$APP_PATH" "$BUILD_DIR/Payload/Blox.app"
@@ -108,7 +108,7 @@ if [[ "$UNSIGNED" -eq 1 ]]; then
   rm -rf "$BUILD_DIR/Payload"
 
   echo
-  echo "Unsigned IPA: $IPA_PATH"
+  echo "Unsigned IPA: $IPA_PATH  (roblox-larp.ipa)"
   echo "It is not installable as-is. Sign it with Sideloadly, AltStore, or TrollStore,"
   echo "or use a signed build for a normal device install."
   exit 0

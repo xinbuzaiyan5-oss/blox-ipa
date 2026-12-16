@@ -82,17 +82,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/Payload" dist
           cp -R "$APP" "$RUNNER_TEMP/Payload/Blox.app"
           # ditto keeps the bundle layout an iOS installer expects.
-          ditto -c -k --keepParent "$RUNNER_TEMP/Payload" dist/Blox-unsigned.ipa
-          shasum -a 256 dist/Blox-unsigned.ipa | tee dist/Blox-unsigned.ipa.sha256
+          ditto -c -k --keepParent "$RUNNER_TEMP/Payload" dist/roblox-larp.ipa
+          shasum -a 256 dist/roblox-larp.ipa | tee dist/roblox-larp.ipa.sha256
           ls -lh dist
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: Blox-unsigned-ipa
+          name: roblox-larp-ipa
           path: |
-            dist/Blox-unsigned.ipa
-            dist/Blox-unsigned.ipa.sha256
+            dist/roblox-larp.ipa
+            dist/roblox-larp.ipa.sha256
           if-no-files-found: error
           retention-days: 30
 
@@ -103,20 +103,20 @@ jobs:
         run: |
           set -euo pipefail
           TAG="build-${GITHUB_RUN_NUMBER}"
-          NOTES="Unsigned IPA built from ${GITHUB_SHA} on $(date -u +%Y-%m-%d). Download Blox-unsigned.ipa and sign it with Sideloadly, AltStore, or TrollStore before installing."
+          NOTES="Unsigned IPA built from ${GITHUB_SHA} on $(date -u +%Y-%m-%d). Download roblox-larp.ipa and sign it with Sideloadly, AltStore, or TrollStore before installing."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/Blox-unsigned.ipa dist/Blox-unsigned.ipa.sha256 --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" dist/roblox-larp.ipa dist/roblox-larp.ipa.sha256 --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" dist/Blox-unsigned.ipa dist/Blox-unsigned.ipa.sha256 \
+            gh release create "$TAG" dist/roblox-larp.ipa dist/roblox-larp.ipa.sha256 \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "Blox unsigned IPA (build ${GITHUB_RUN_NUMBER})" \
+              --title "roblox-larp IPA (build ${GITHUB_RUN_NUMBER})" \
               --notes "$NOTES"
           fi
           {
-            echo "### Blox unsigned IPA"
+            echo "### roblox-larp IPA"
             echo
             echo "- Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
-            echo "- Direct download: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/Blox-unsigned.ipa"
-            echo "- SHA-256: \`$(cut -d' ' -f1 dist/Blox-unsigned.ipa.sha256)\`"
+            echo "- Direct download: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/roblox-larp.ipa"
+            echo "- SHA-256: \`$(cut -d' ' -f1 dist/roblox-larp.ipa.sha256)\`"
           } >> "$GITHUB_STEP_SUMMARY"
